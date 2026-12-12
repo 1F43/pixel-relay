@@ -1,0 +1,209 @@
+// Defines HTTP endpoints for uploads, job status, retries, and downloads.
+
+using System.IO.Compression;
+using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+
+namespace PhotoBatch;
+
+internal static class BatchEndpoints
+{
+    private const int MaxFiles = 20;
+    internal const long MaxFileSize = 15 * 1024 * 1024;
+    internal const long MaxRequestSize = MaxFiles * MaxFileSize + 1024 * 1024;
+
+    internal static void MapBatchEndpoints(this WebApplication app)
+    {
+        app.MapPost("/api/batches", async (HttpRequest request, JobsDb db, JobFiles storage, TimeProvider time,
+            BatchRetention retention, WorkSignal signal, CancellationToken cancellation) =>
+        {
+            if (!request.HasFormContentType) return Results.BadRequest(new { error = "Select image files first." });
+            var form = await ReadUploadAsync(request, cancellation);
+            if (form is null) return Results.BadRequest(new { error = "The upload could not be read." });
+            Recipe? recipe;
+            try { recipe = JsonSerializer.Deserialize<Recipe>(form["recipe"].ToString(), JsonSerializerOptions.Web); }
+            catch (JsonException) { recipe = null; }
+            if (recipe?.IsValid != true) return Results.BadRequest(new { error = "Choose valid export settings." });
+            var inputs = form.Files.ToList();
+            if (form.TryGetValue("sourceIds", out var manifest))
+            {
+                string?[]? tokens;
+                try { tokens = JsonSerializer.Deserialize<string?[]>(manifest.ToString()); }
+                catch (JsonException) { tokens = null; }
+                if (tokens is null || tokens.Length is < 1 or > MaxFiles || tokens.Count(token => token is null) != inputs.Count)
+                    return Results.BadRequest(new { error = "Invalid upload references." });
+                var stored = await db.Images.AsNoTracking().Where(image => tokens.Contains(image.SourceKey) &&
+                    db.Batches.Any(batch => batch.Id == image.BatchId && !batch.DeleteRequested))
+                    .ToDictionaryAsync(image => image.SourceKey, cancellation);
+                var uploads = new Queue<IFormFile>(inputs);
+                inputs.Clear();
+                foreach (var token in tokens)
+                {
+                    if (token is null) { inputs.Add(uploads.Dequeue()); continue; }
+                    if (!stored.TryGetValue(token, out var image)) return Results.StatusCode(StatusCodes.Status410Gone);
+                    try
+                    {
+                        var stream = new FileStream(storage.Source(token), FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
+                        request.HttpContext.Response.RegisterForDispose(stream);
+                        inputs.Add(new FormFile(stream, 0, stream.Length, "files", image.OriginalName));
+                    }
+                    catch (FileNotFoundException) { return Results.StatusCode(StatusCodes.Status410Gone); }
+                }
+            }
+            if (inputs.Count is < 1 or > MaxFiles || inputs.Any(file => !ValidFile(file)))
+                return Results.BadRequest(new { error = "Choose 1–20 supported images, up to 15 MB each." });
+            CropBox[]? crops = null;
+            if (recipe.Crop == "manual")
+            {
+                try { crops = JsonSerializer.Deserialize<CropBox[]>(form["crops"].ToString(), JsonSerializerOptions.Web); }
+                catch (JsonException) { }
+                if (crops?.Length != inputs.Count || crops.Any(box => box?.IsValid != true))
+                    return Results.BadRequest(new { error = "Choose a valid crop for each image." });
+            }
+            MaskStroke[][]? edits = null;
+            if (recipe.RemoveBackground && form.TryGetValue("maskEdits", out var maskJson))
+            {
+                try { edits = JsonSerializer.Deserialize<MaskStroke[][]>(maskJson.ToString(), JsonSerializerOptions.Web); }
+                catch (JsonException) { }
+                if (edits?.Length != inputs.Count || edits.Any(strokes => strokes is null ||
+                    strokes.Length > 32 || strokes.Any(stroke => stroke?.IsValid != true) ||
+                    strokes.Sum(stroke => stroke.Points.Length) > 512))
+                    return Results.BadRequest(new { error = "The cutout edits are invalid or too long." });
+            }
+            var preview = form["preview"] == "true" && inputs.Count == 1;
+            recipe = recipe with
+            {
+                Regions = crops is null ? null : [],
+                MaskEdits = edits is null ? null : [],
+                PrepareMaskPreview = recipe.RemoveBackground && preview
+            };
+            var now = time.GetUtcNow().UtcDateTime;
+            var batch = new Batch
+            {
+                RecipeJson = "", CreatedAt = now, IsPreview = preview,
+                ExpiresAtUtc = now + (preview ? retention.PreviewLifetime : retention.BatchLifetime)
+            };
+            try
+            {
+                foreach (var file in inputs)
+                {
+                    var input = new BatchImage
+                    {
+                        OriginalName = CleanFileName(file.FileName), SourceKey = Guid.NewGuid().ToString("N"),
+                        SourceBytes = file.Length
+                    };
+                    if (crops != null) recipe.Regions![input.Id] = crops[batch.Images.Count];
+                    if (edits is not null && edits[batch.Images.Count] is { Length: > 0 } strokes)
+                        recipe.MaskEdits![input.Id] = strokes;
+                    batch.Images.Add(input);
+                    await using var output = File.Create(storage.Source(input.SourceKey));
+                    await file.CopyToAsync(output, cancellation);
+                }
+                batch.RecipeJson = JsonSerializer.Serialize(recipe);
+                db.Add(batch);
+                await db.SaveChangesAsync(cancellation);
+                signal.Notify();
+                return Results.Accepted($"/api/batches/{batch.Id}", Describe(batch, storage));
+            }
+            catch
+            {
+                foreach (var input in batch.Images) File.Delete(storage.Source(input.SourceKey));
+                throw;
+            }
+        });
+
+        app.MapGet("/api/batches/{id:guid}", async (Guid id, JobsDb db, JobFiles storage, CancellationToken cancellation) =>
+        {
+            var batch = await db.Batches.AsNoTracking().Include(job => job.Images).ThenInclude(image => image.Outputs)
+                .SingleOrDefaultAsync(job => job.Id == id && !job.DeleteRequested, cancellation);
+            return batch is null ? Results.NotFound() : Results.Ok(Describe(batch, storage));
+        });
+
+        app.MapDelete("/api/batches/{id:guid}", async (Guid id, JobsDb db, BatchCleanup cleanup, CancellationToken cancellation) =>
+        {
+            if (await cleanup.DeleteAsync(id, db, cancellation)) return Results.NoContent();
+            return await db.Batches.AnyAsync(batch => batch.Id == id && !batch.DeleteRequested, cancellation)
+                ? Results.Conflict(new { error = "Wait for this batch to finish before deleting it." })
+                : Results.NotFound();
+        });
+
+        app.MapGet("/api/batches/{id:guid}/images/{imageId:guid}/original", async (
+            Guid id, Guid imageId, JobsDb db, JobFiles storage, CancellationToken cancellation) =>
+        {
+            var image = await db.Images.AsNoTracking().SingleOrDefaultAsync(input => input.BatchId == id && input.Id == imageId &&
+                db.Batches.Any(batch => batch.Id == id && !batch.DeleteRequested), cancellation);
+            if (image is null) return Results.NotFound();
+            if (ImageProcessor.NeedsPreview(image.OriginalName) && File.Exists(storage.SourcePreview(image.SourceKey)))
+                return OpenFile(storage.SourcePreview(image.SourceKey), "image/png");
+            return OpenFile(storage.Source(image.SourceKey), ImageProcessor.MimeType(image.OriginalName));
+        });
+
+        app.MapGet("/api/batches/{id:guid}/outputs/{outputId:guid}", async (Guid id, Guid outputId, bool? download, bool? preview, bool? thumb, string? view,
+            JobsDb db, JobFiles storage, CancellationToken cancellation) =>
+        {
+            var output = await Outputs(id, db).SingleOrDefaultAsync(item => item.Id == outputId, cancellation);
+            if (output is null) return Results.NotFound();
+            if (view is not null)
+            {
+                var path = view switch
+                {
+                    "aligned-source" => storage.AlignedSource(output.Id),
+                    "mask-source" => storage.MaskSource(output.Id),
+                    "mask-preview" => storage.MaskPreview(output.Id),
+                    _ => null
+                };
+                return path is not null ? OpenFile(path, "image/png") : Results.NotFound();
+            }
+            if (thumb == true && File.Exists(storage.Thumbnail(output.Id)))
+                return OpenFile(storage.Thumbnail(output.Id), "image/webp");
+            if (preview == true && ImageProcessor.NeedsPreview(output.FileName))
+                return OpenFile(storage.Preview(output.Id), "image/png");
+            return OpenFile(storage.Output(output.Id), output.ContentType,
+                download == true ? Path.GetFileName(output.FileName) : null);
+        });
+
+    }
+
+    private static IResult OpenFile(string path, string type, string? name = null)
+    {
+        try
+        {
+            var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete,
+                65536, FileOptions.Asynchronous | FileOptions.SequentialScan);
+            return Results.File(stream, type, name);
+        }
+        catch (FileNotFoundException) { return Results.NotFound(); }
+    }
+
+    private static async Task<IFormCollection?> ReadUploadAsync(HttpRequest request, CancellationToken cancellation)
+    {
+        try { return await request.ReadFormAsync(cancellation); }
+        catch (InvalidDataException) { return null; }
+    }
+
+    private static IQueryable<ImageOutput> Outputs(Guid batchId, JobsDb db) =>
+        db.Outputs.AsNoTracking().Where(output =>
+            db.Batches.Any(batch => batch.Id == batchId && !batch.DeleteRequested) &&
+            db.Images.Any(image => image.Id == output.BatchImageId && image.BatchId == batchId && image.State == ImageState.Ready));
+
+    private static string CleanFileName(string name) => Path.GetFileName(name.Replace('\\', '/'));
+    private static bool ValidFile(IFormFile file) => file.Length is > 0 and <= MaxFileSize &&
+        ImageProcessor.MimeType(CleanFileName(file.FileName)).Length != 0;
+    private static object Describe(Batch batch, JobFiles storage) => new
+    {
+        batch.Id, batch.CreatedAt,
+        ExpiresAtUtc = batch.ExpiresAtUtc is { } expiry ? DateTime.SpecifyKind(expiry, DateTimeKind.Utc) : (DateTime?)null,
+        Recipe = JsonSerializer.Deserialize<Recipe>(batch.RecipeJson),
+        Images = batch.Images.Select(image => new
+        {
+            image.Id, image.OriginalName, image.SourceBytes, SourceToken = image.SourceKey, image.State, image.Attempts, image.Error,
+            Outputs = image.Outputs.OrderByDescending(output => output.Width * output.Height)
+                .Select(output => new
+                {
+                    output.Id, output.FileName, output.ContentType, output.Width, output.Height, output.Bytes, output.KeptOriginal,
+                    HasAlignedSource = File.Exists(storage.AlignedSource(output.Id)),
+                    HasMaskPreview = File.Exists(storage.MaskPreview(output.Id))
+                })
+        })
+    };
+}

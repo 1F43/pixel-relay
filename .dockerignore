@@ -1,0 +1,6 @@
+.local
+**/node_modules
+**/bin
+**/obj
+**/dist
+api/wwwroot
