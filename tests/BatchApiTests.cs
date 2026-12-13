@@ -235,6 +235,45 @@ public sealed class BatchApiTests
     }
 
     [Fact]
+    public async Task RetryAndReplacementKeepTheOtherImagesReady()
+    {
+        using var data = new BatchData();
+        await using var app = await StartAsync(data.Path);
+        using var client = app.GetTestClient();
+        var png = Png();
+        using var upload = Upload(WebImages, png);
+        upload.Add(new ByteArrayContent([0, 1, 2]), "files", "broken.png");
+        using var batchResponse = await client.PostAsync("/api/batches", upload);
+        Assert.Equal(HttpStatusCode.Accepted, batchResponse.StatusCode);
+        var location = Assert.IsType<Uri>(batchResponse.Headers.Location);
+        var batch = await WaitForBatch(client, location);
+        var ready = Assert.Single(batch.Images, image => image.State == "Ready");
+        var failed = Assert.Single(batch.Images, image => image.State == "Failed");
+        using var readyRetry = await client.PostAsync($"{location}/images/{ready.Id}/retry", null);
+        Assert.Equal(HttpStatusCode.Conflict, readyRetry.StatusCode);
+
+        var failedUrl = $"{location}/images/{failed.Id}";
+        using var retry = await client.PostAsync($"{failedUrl}/retry", null);
+        Assert.Equal(HttpStatusCode.Accepted, retry.StatusCode);
+        batch = await WaitForBatch(client, location);
+        var retried = Assert.Single(batch.Images, image => image.Id == failed.Id);
+        Assert.Equal("Failed", retried.State);
+        Assert.Equal(2, retried.Attempts);
+
+        using var replacement = new MultipartFormDataContent();
+        replacement.Add(new ByteArrayContent(png), "file", "replacement.png");
+        using var replace = await client.PostAsync($"{failedUrl}/replace", replacement);
+        Assert.Equal(HttpStatusCode.Accepted, replace.StatusCode);
+
+        batch = await WaitForBatch(client, location);
+        Assert.All(batch.Images, image => Assert.Equal("Ready", image.State));
+        var recovered = Assert.Single(batch.Images, image => image.Id == failed.Id);
+        Assert.Equal(3, recovered.Attempts);
+        Assert.Equal("replacement.png", recovered.OriginalName);
+        Assert.Equal(ready.Outputs, batch.Images.Single(image => image.Id == ready.Id).Outputs, EqualityComparer<OutputStatus>.Default);
+    }
+
+    [Fact]
     public async Task RestartsAnInterruptedJobFromTheSameDatabaseAndSource()
     {
         using var data = new BatchData();

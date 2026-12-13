@@ -127,6 +127,54 @@ internal static class BatchEndpoints
                 : Results.NotFound();
         });
 
+        app.MapPost("/api/batches/{id:guid}/images/{imageId:guid}/retry",
+            async (Guid id, Guid imageId, JobsDb db, WorkSignal signal, CancellationToken cancellation) =>
+        {
+            var requeued = await db.Images.Where(image => image.BatchId == id && image.Id == imageId && image.State == ImageState.Failed &&
+                    db.Batches.Any(batch => batch.Id == id && !batch.DeleteRequested))
+                .ExecuteUpdateAsync(update => update.SetProperty(image => image.State, ImageState.Queued)
+                    .SetProperty(image => image.Error, (string?)null), cancellation);
+            if (requeued == 1) signal.Notify();
+            return requeued == 1 ? Results.Accepted() : Results.Conflict(new { error = "Only failed images can be retried." });
+        });
+
+        app.MapPost("/api/batches/{id:guid}/images/{imageId:guid}/replace",
+            async (Guid id, Guid imageId, HttpRequest request, JobsDb db, JobFiles storage, WorkSignal signal, CancellationToken cancellation) =>
+        {
+            if (!request.HasFormContentType) return Results.BadRequest(new { error = "Select a replacement image." });
+            var form = await ReadUploadAsync(request, cancellation);
+            if (form is null || form.Files.Count != 1 || !ValidFile(form.Files[0]))
+                return Results.BadRequest(new { error = "Choose one supported image up to 15 MB." });
+            var image = await db.Images.AsNoTracking()
+                .SingleOrDefaultAsync(candidate => candidate.BatchId == id && candidate.Id == imageId &&
+                    db.Batches.Any(batch => batch.Id == id && !batch.DeleteRequested), cancellation);
+            if (image?.State != ImageState.Failed)
+                return Results.Conflict(new { error = "Only failed images can be replaced." });
+            var file = form.Files[0];
+            var key = Guid.NewGuid().ToString("N");
+            var changed = false;
+            try
+            {
+                await using (var output = File.Create(storage.Source(key)))
+                    await file.CopyToAsync(output, cancellation);
+                changed = await db.Images.Where(candidate => candidate.Id == imageId && candidate.State == ImageState.Failed &&
+                    candidate.Attempts == image.Attempts && candidate.SourceKey == image.SourceKey &&
+                    db.Batches.Any(batch => batch.Id == id && !batch.DeleteRequested))
+                    .ExecuteUpdateAsync(update => update.SetProperty(candidate => candidate.State, ImageState.Queued)
+                        .SetProperty(candidate => candidate.OriginalName, CleanFileName(file.FileName))
+                        .SetProperty(candidate => candidate.SourceBytes, file.Length)
+                        .SetProperty(candidate => candidate.SourceKey, key).SetProperty(candidate => candidate.Error, (string?)null), cancellation) == 1;
+            }
+            finally
+            {
+                var unused = changed ? image.SourceKey : key;
+                File.Delete(storage.Source(unused));
+                File.Delete(storage.SourcePreview(unused));
+            }
+            if (changed) signal.Notify();
+            return changed ? Results.Accepted() : Results.Conflict(new { error = "The image changed. Refresh the batch and try again." });
+        });
+
         app.MapGet("/api/batches/{id:guid}/images/{imageId:guid}/original", async (
             Guid id, Guid imageId, JobsDb db, JobFiles storage, CancellationToken cancellation) =>
         {
