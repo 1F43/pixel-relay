@@ -210,6 +210,10 @@ internal static class BatchEndpoints
                 download == true ? Path.GetFileName(output.FileName) : null);
         });
 
+        app.MapGet("/api/batches/{id:guid}/zip", (Guid id, JobsDb db, JobFiles storage, BatchCleanup cleanup, CancellationToken cancellation) =>
+            DownloadZip([id], db, storage, cleanup, cancellation));
+        app.MapGet("/api/batches/zip", (Guid[] id, JobsDb db, JobFiles storage, BatchCleanup cleanup, CancellationToken cancellation) =>
+            DownloadZip(id.Distinct().ToArray(), db, storage, cleanup, cancellation));
     }
 
     private static IResult OpenFile(string path, string type, string? name = null)
@@ -227,6 +231,60 @@ internal static class BatchEndpoints
     {
         try { return await request.ReadFormAsync(cancellation); }
         catch (InvalidDataException) { return null; }
+    }
+
+    private static async Task<IResult> DownloadZip(Guid[] ids, JobsDb db, JobFiles storage, BatchCleanup cleanup, CancellationToken cancellation)
+    {
+        if (ids.Length is < 1 or > 25) return Results.BadRequest(new { error = "Choose up to 25 batches." });
+        await cleanup.ArchiveGate.WaitAsync(cancellation);
+        try { return await BuildArchive(ids, db, storage, cancellation); }
+        finally { cleanup.ArchiveGate.Release(); }
+    }
+
+    private static async Task<IResult> BuildArchive(Guid[] ids, JobsDb db, JobFiles storage, CancellationToken cancellation)
+    {
+        var outputs = await (from output in db.Outputs.AsNoTracking()
+                             join image in db.Images on output.BatchImageId equals image.Id
+                             join batch in db.Batches on image.BatchId equals batch.Id
+                             where ids.Contains(image.BatchId) && !batch.DeleteRequested && image.State == ImageState.Ready
+                             orderby image.BatchId, output.FileName, output.Id
+                             select new { output.Id, output.FileName, image.BatchId }).ToListAsync(cancellation);
+        if (outputs.Count == 0) return Results.NotFound();
+        var file = new FileStream(storage.Archive(), FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None,
+            65536, FileOptions.Asynchronous | FileOptions.DeleteOnClose);
+        try
+        {
+            using (var zip = new ZipArchive(file, ZipArchiveMode.Create, leaveOpen: true))
+            {
+                string ArchiveName(string path, Guid batchId) => ids.Length == 1
+                    ? path : $"batch-{Array.IndexOf(ids, batchId) + 1}/{path}";
+                var originalNames = outputs.Select(output => ArchiveName(output.FileName, output.BatchId))
+                    .ToHashSet(StringComparer.OrdinalIgnoreCase);
+                var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var output in outputs)
+                {
+                    await using var source = File.OpenRead(storage.Output(output.Id));
+                    var name = ArchiveName(output.FileName, output.BatchId);
+                    var extension = Path.GetExtension(name);
+                    var stem = name[..(name.Length - extension.Length)];
+                    if (!names.Add(name))
+                    {
+                        var copy = 2;
+                        do { name = $"{stem}-{copy++}{extension}"; }
+                        while (originalNames.Contains(name) || !names.Add(name));
+                    }
+                    await using var entry = zip.CreateEntry(name, CompressionLevel.NoCompression).Open();
+                    await source.CopyToAsync(entry, cancellation);
+                }
+            }
+            file.Position = 0;
+            return Results.File(file, "application/zip", "photo-batch.zip");
+        }
+        catch
+        {
+            await file.DisposeAsync();
+            throw;
+        }
     }
 
     private static IQueryable<ImageOutput> Outputs(Guid batchId, JobsDb db) =>

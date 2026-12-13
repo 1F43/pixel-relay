@@ -185,6 +185,69 @@ public sealed class BatchApiTests
     }
 
     [Fact]
+    public async Task ConvertsACropAndServesTheOutputAndArchive()
+    {
+        using var data = new BatchData();
+        await using var app = await StartAsync(data.Path);
+        using var client = app.GetTestClient();
+        using var upload = Upload(WebImages with { Crop = "manual" }, Png(), new CropBox(.125, 0, .75, .75));
+        using var response = await client.PostAsync("/api/batches", upload);
+        Assert.Equal(HttpStatusCode.Accepted, response.StatusCode);
+        var location = Assert.IsType<Uri>(response.Headers.Location);
+
+        var image = Assert.Single((await WaitForBatch(client, location)).Images);
+        Assert.Equal("Ready", image.State);
+        Assert.Equal(1, image.Attempts);
+        Assert.Collection(image.Outputs,
+            output => Assert.Equal((480, 360), (output.Width, output.Height)),
+            output => Assert.Equal((400, 300), (output.Width, output.Height)));
+
+        var first = image.Outputs[0];
+        var outputUrl = $"{location}/outputs/{first.Id}";
+        using var download = await client.GetAsync(outputUrl + "?download=true");
+        Assert.Equal("image/png", download.Content.Headers.ContentType?.MediaType);
+        Assert.Equal("attachment", download.Content.Headers.ContentDisposition?.DispositionType);
+        using var exported = new MagickImage(await download.Content.ReadAsByteArrayAsync());
+        Assert.Equal((480u, 360u), (exported.Width, exported.Height));
+        using var aligned = new MagickImage(await client.GetByteArrayAsync(outputUrl + "?view=aligned-source"));
+        Assert.Equal((exported.Width, exported.Height), (aligned.Width, aligned.Height));
+        Assert.Equal(exported.Signature, aligned.Signature);
+
+        using var thumb = await client.GetAsync(outputUrl + "?thumb=true");
+        Assert.Equal("image/webp", thumb.Content.Headers.ContentType?.MediaType);
+        using var thumbnail = new MagickImage(await thumb.Content.ReadAsByteArrayAsync());
+        Assert.Equal(112u, thumbnail.Width);
+
+        await using var zip = await client.GetStreamAsync($"{location}/zip");
+        using var archive = new ZipArchive(zip, ZipArchiveMode.Read);
+        Assert.Equal(image.Outputs.Select(output => output.FileName).Order(),
+            archive.Entries.Select(entry => entry.FullName).Order());
+        foreach (var output in image.Outputs)
+            Assert.Equal(output.Bytes, archive.GetEntry(output.FileName)?.Length);
+    }
+
+    [Fact]
+    public async Task DuplicateInputNamesHaveDistinctArchiveEntries()
+    {
+        using var data = new BatchData();
+        await using var app = await StartAsync(data.Path);
+        using var client = app.GetTestClient();
+        var png = Png();
+        using var upload = Upload(WebImages, png, fileName: "portrait.png");
+        upload.Add(new ByteArrayContent(png), "files", "Portrait.png");
+        using var response = await client.PostAsync("/api/batches", upload);
+        Assert.Equal(HttpStatusCode.Accepted, response.StatusCode);
+        var location = Assert.IsType<Uri>(response.Headers.Location);
+        var status = await WaitForBatch(client, location);
+        Assert.All(status.Images, image => Assert.Equal("Ready", image.State));
+        await using var zip = await client.GetStreamAsync($"{location}/zip");
+        using var archive = new ZipArchive(zip);
+        Assert.Equal(new[] { "thumbnails/portrait-thumb-2.png", "thumbnails/portrait-thumb.png",
+            "web/portrait-web-2.png", "web/portrait-web.png" },
+            archive.Entries.Select(entry => entry.FullName.ToLowerInvariant()).Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
     public async Task BrushEditsAffectBothTheExportAndUncroppedPreview()
     {
         using var data = new BatchData();
