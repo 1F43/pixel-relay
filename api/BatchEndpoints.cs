@@ -112,6 +112,10 @@ internal static class BatchEndpoints
             }
         });
 
+        app.MapGet("/api/batches", (JobsDb db, CancellationToken cancellation) => db.Batches.AsNoTracking()
+            .Where(batch => !batch.IsPreview && !batch.DeleteRequested).OrderByDescending(batch => batch.CreatedAt)
+            .ThenByDescending(batch => batch.Id).Select(batch => batch.Id).ToListAsync(cancellation));
+
         app.MapGet("/api/batches/{id:guid}", async (Guid id, JobsDb db, JobFiles storage, CancellationToken cancellation) =>
         {
             var batch = await db.Batches.AsNoTracking().Include(job => job.Images).ThenInclude(image => image.Outputs)

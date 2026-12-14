@@ -406,6 +406,50 @@ public sealed class BatchApiTests
     }
 
     [Fact]
+    public async Task ExpiresPreviewsFirstAndDeletesEveryFileWhenAStoredBatchIsRemoved()
+    {
+        using var data = new BatchData();
+        var clock = new TestClock();
+        await using var app = await StartAsync(data.Path, clock: clock);
+        using var client = app.GetTestClient();
+        using var preview = Upload(WebImages, Png());
+        using var saved = Upload(WebImages, Png());
+        preview.Add(new StringContent("true"), "preview");
+        using var previewResponse = await client.PostAsync("/api/batches", preview);
+        using var savedResponse = await client.PostAsync("/api/batches", saved);
+        var previewUrl = Assert.IsType<Uri>(previewResponse.Headers.Location);
+        var savedUrl = Assert.IsType<Uri>(savedResponse.Headers.Location);
+        var previewBatch = await WaitForBatch(client, previewUrl);
+        var savedBatch = await WaitForBatch(client, savedUrl);
+        Assert.Equal(clock.GetUtcNow().AddHours(1), previewBatch.ExpiresAtUtc);
+        Assert.Equal(clock.GetUtcNow().AddDays(1), savedBatch.ExpiresAtUtc);
+        var exported = Assert.Single(savedBatch.Images).Outputs[0];
+
+        clock.Advance(TimeSpan.FromHours(1));
+        await app.Services.GetRequiredService<BatchCleanup>().RunOnceAsync(default);
+        using var removedPreview = await client.GetAsync(previewUrl);
+        Assert.Equal(HttpStatusCode.NotFound, removedPreview.StatusCode);
+        Assert.Single(Directory.EnumerateFiles(data.Path, "source-*"));
+        var outputUrl = $"{savedUrl}/outputs/{exported.Id}";
+        using var retained = await client.GetAsync(outputUrl);
+        Assert.Equal(HttpStatusCode.OK, retained.StatusCode);
+
+        using var deleted = await client.DeleteAsync(savedUrl);
+        Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
+        using var missingOutput = await client.GetAsync(outputUrl);
+        using var missingZip = await client.GetAsync($"{savedUrl}/zip");
+        Assert.Equal(HttpStatusCode.NotFound, missingOutput.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, missingZip.StatusCode);
+        Assert.Empty(Directory.EnumerateFiles(data.Path, "source-*"));
+        Assert.Empty(Directory.EnumerateFiles(data.Path, "output-*"));
+        await using var scope = app.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<JobsDb>();
+        Assert.Empty(await db.Batches.ToListAsync());
+        Assert.Empty(await db.Images.ToListAsync());
+        Assert.Empty(await db.Outputs.ToListAsync());
+    }
+
+    [Fact]
     public async Task GivesExistingPreviewsAndBatchesAOneTimeGracePeriod()
     {
         await using var connection = new SqliteConnection("Data Source=:memory:");
