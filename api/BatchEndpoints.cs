@@ -14,6 +14,26 @@ internal static class BatchEndpoints
 
     internal static void MapBatchEndpoints(this WebApplication app)
     {
+        var previewSlots = new SemaphoreSlim(2);
+        app.Lifetime.ApplicationStopped.Register(() => previewSlots.Dispose());
+        app.MapPost("/api/source-preview", async (HttpRequest request, CancellationToken cancellation) =>
+        {
+            if (!request.HasFormContentType) return Results.BadRequest();
+            var form = await ReadUploadAsync(request, cancellation);
+            if (form is null || form.Files.Count != 1 || !ValidFile(form.Files[0])) return Results.BadRequest();
+            var file = form.Files[0];
+            await previewSlots.WaitAsync(cancellation);
+            try
+            {
+                using var source = new MemoryStream((int)file.Length);
+                await file.CopyToAsync(source, cancellation);
+                using var image = ImageProcessor.Decode(source.GetBuffer(), file.FileName);
+                return Results.File(image.ToByteArray(ImageMagick.MagickFormat.Png), "image/png");
+            }
+            catch (InvalidDataException error) { return Results.BadRequest(new {error = error.Message}); }
+            finally { previewSlots.Release(); }
+        });
+
         app.MapPost("/api/batches", async (HttpRequest request, JobsDb db, JobFiles storage, TimeProvider time,
             BatchRetention retention, WorkSignal signal, CancellationToken cancellation) =>
         {
