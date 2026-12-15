@@ -265,7 +265,9 @@ public sealed class ImageProcessor(JobFiles files, SubjectMask subjects) : IImag
 
     private static void ResizeToDimensions(IMagickImage<byte> image, uint width, uint height)
     {
-        if (image.Width != width || image.Height != height)
+        if (image.Width >= width && image.Height >= height && (image.Width >= width * 2 || image.Height >= height * 2))
+            AreaResize.Resize(image, (int)width, (int)height);
+        else if (image.Width != width || image.Height != height)
             image.Resize(new MagickGeometry(width, height) { IgnoreAspectRatio = true });
     }
 

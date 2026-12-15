@@ -6,6 +6,26 @@ using Xunit;
 
 public sealed class RecipeTests
 {
+    [Theory]
+    [InlineData(255, 188, 255)]
+    [InlineData(0, 0, 128)]
+    public void DownsamplingAveragesLightAndExcludesInvisibleColors(byte whiteAlpha, byte expectedGray, byte expectedAlpha)
+    {
+        var pixels = new byte[16 * 16 * 4];
+        for (var i = 0; i < 256; i++)
+        {
+            var white = i % 2 == 0;
+            var value = white ? (byte)255 : (byte)0;
+            pixels[4 * i] = pixels[4 * i + 1] = pixels[4 * i + 2] = value;
+            pixels[4 * i + 3] = white ? whiteAlpha : (byte)255;
+        }
+        using var image = new MagickImage();
+        image.ReadPixels(pixels, new PixelReadSettings(16, 16, StorageType.Char, PixelMapping.RGBA));
+        AreaResize.Resize(image, 2, 2);
+        using var output = image.GetPixels();
+        Assert.Equal(new[] {expectedGray, expectedGray, expectedGray, expectedAlpha}, output.ToByteArray(PixelMapping.RGBA)![..4]);
+    }
+
     [Fact]
     public void PlainBackdropRemovesAShadedBackgroundAndRecoversBlendedEdges()
     {
