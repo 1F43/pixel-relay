@@ -1,0 +1,14 @@
+services:
+  photo-batch:
+    build: .
+    ports:
+      - "127.0.0.1:49494:8080"
+    environment:
+      Parallelism: 2
+      Retention__PreviewLifetime: "${Retention__PreviewLifetime:-01:00:00}"
+      Retention__BatchLifetime: "${Retention__BatchLifetime:-1.00:00:00}"
+    volumes:
+      - photo-data:/data
+
+volumes:
+  photo-data:
