@@ -1,4 +1,4 @@
-# Builds and runs Photo Batch with project-local data and package caches.
+# Builds and runs Pixel Relay with project-local data and package caches.
 
 param(
     [string]$DotnetPath = 'dotnet',

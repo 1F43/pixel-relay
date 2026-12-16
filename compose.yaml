@@ -1,3 +1,4 @@
+name: photo-batch
 services:
   photo-batch:
     build: .

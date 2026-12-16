@@ -1,4 +1,4 @@
-// Starts the Photo Batch web application.
+// Starts the Pixel Relay web application.
 
 using PhotoBatch;
 

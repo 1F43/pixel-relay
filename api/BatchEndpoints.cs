@@ -302,7 +302,7 @@ internal static class BatchEndpoints
                 }
             }
             file.Position = 0;
-            return Results.File(file, "application/zip", "photo-batch.zip");
+            return Results.File(file, "application/zip", "pixel-relay.zip");
         }
         catch
         {
