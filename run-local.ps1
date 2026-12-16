@@ -18,9 +18,18 @@ $env:ASPNETCORE_TEMP = $local
 $env:TMP = $local
 $env:TEMP = $local
 
+Push-Location (Join-Path $PSScriptRoot 'web')
+try {
+    $installCommand = if (Test-Path -LiteralPath 'package-lock.json') { 'ci' } else { 'install' }
+    & npm.cmd $installCommand --no-audit --no-fund
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    & npm.cmd run build
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+} finally { Pop-Location }
+
 $wwwroot = Join-Path $PSScriptRoot 'api/wwwroot'
 New-Item -ItemType Directory -Force $wwwroot | Out-Null
-Copy-Item (Join-Path $PSScriptRoot 'web/index.html') $wwwroot -Force
+Copy-Item (Join-Path $PSScriptRoot 'web/dist/*') $wwwroot -Recurse -Force
 Push-Location (Join-Path $PSScriptRoot 'api')
 try {
     & $DotnetPath restore PhotoBatch.csproj --configfile NuGet.Config

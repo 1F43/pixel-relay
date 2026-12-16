@@ -1,0 +1,21 @@
+{
+  "name": "pixel-relay-web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "tsc --noEmit && vite build"
+  },
+  "dependencies": {
+    "@fae-suite/core": "file:vendor/fae-suite-core-0.1.0.tgz",
+    "@fae-suite/ui": "file:vendor/fae-suite-ui-0.1.0.tgz",
+    "react": "19.2.8",
+    "react-dom": "19.2.8"
+  },
+  "devDependencies": {
+    "@types/react": "19.2.18",
+    "@types/react-dom": "19.2.5",
+    "typescript": "5.9.3",
+    "vite": "6.4.3"
+  }
+}

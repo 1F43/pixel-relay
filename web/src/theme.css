@@ -1,0 +1,350 @@
+/* Maps theme tokens and styles the Photo Batch interface. */
+
+:root {
+  color-scheme: light;
+  --font-family-base: 'Segoe UI', system-ui, sans-serif;
+  --font-size: 14px;
+  --photo-heading-size: 26px;
+  --text-primary: #2a251f;
+  --text-secondary: #716861;
+  --text-disabled: #817c76;
+  --text-on-accent: #361800;
+  --clr-surface-a0: #faf9f6;
+  --clr-surface-a10: #fff;
+  --clr-surface-a20: #f6f4f0;
+  --clr-surface-a30: #eeeae4;
+  --clr-surface-a40: #ded9d0;
+  --border-color: transparent;
+  --edge: rgb(52 34 18 / 13%);
+  --shade: rgb(50 32 13 / 8%);
+  --shadow-edge: 0 0 0 1px var(--edge), 0 2px 4px var(--shade);
+  --shadow-inset: inset 0 0 0 1px var(--edge), inset 0 1px 3px var(--shade);
+  --shadow-focus: 0 0 0 2px var(--text-secondary), 0 2px 8px var(--shade);
+  --surface-icon-button-shadow: var(--shadow-edge);
+  --slider-thumb-color: var(--accent-button-color);
+  --slider-thumb-shadow: var(--shadow-edge);
+  --slider-track-shadow: var(--shadow-inset);
+  --number-input-align: left;
+  --card-shadow: var(--shadow-edge);
+  --focus-ring: var(--text-secondary);
+  --accent-color: #b84808;
+  --accent-button-color: #ff913e;
+  --photo-accent-hover: #ff8026;
+  --photo-accent-pressed: #f87719;
+  --interaction-hover-bg: #9950170e;
+  --interaction-pressed-bg: #9950171c;
+  --selection-highlight-bg: #ffecda;
+  --photo-green: #22634a;
+  --photo-mint: #e6f4eb;
+  --photo-error: #a23821;
+  --photo-red-wash: #fce9e4;
+  --success-color: #45a57c;
+  --warning-color: #dc8326;
+  --checker-base: #fff;
+  --checker-tile: #e4e4e4;
+  --shadow-sm: 0 2px 3px #4f40120a;
+  --shadow-md: 0 6px 18px #39271016;
+  --shadow-xl: 0 18px 38px #39271024;
+  --drop-zone-background: #fff9f2;
+  --drop-zone-border: color-mix(in srgb, var(--accent-button-color) 84%, var(--accent-color));
+  --drop-zone-padding: var(--photo-inset);
+  --image-cropper-frame-color: var(--accent-button-color);
+  --image-radius: calc(var(--corner-radius) / 2);
+  --image-cropper-mask: rgb(0 0 0 / 62%);
+  --image-cropper-gap: var(--photo-gap);
+  --image-cropper-controls-width: 270px;
+  --square-add-button-size: var(--ui-control-height-compact);
+  --square-add-button-surface: var(--selection-highlight-bg);
+  --photo-hover-shadow: 0 0 0 1px var(--edge), 0 6px 14px var(--shade);
+  --photo-gap: 12px;
+  --photo-inset: 16px;
+  --photo-small-gap: 8px;
+  --photo-checker: repeating-conic-gradient(var(--checker-tile) 0% 25%, var(--checker-base) 0% 50%) center / 18px 18px;
+  --comparison-pane-background: var(--photo-checker);
+  --comparison-divider-color: var(--accent-button-color);
+  --comparison-divider-width: 2px;
+  --selection-background: var(--selection-highlight-bg);
+  --ui-control-selected: var(--selection-highlight-bg);
+  --ui-control-selected-hover: var(--interaction-pressed-bg);
+  --ui-control-border: var(--border-color);
+  --ui-control-focus: var(--focus-ring);
+  --control-height: var(--editor-height);
+  --clr-purple-a30: var(--accent-color);
+  --clr-primary-a20: var(--accent-button-color);
+  --popover-surface: var(--surface-primary);
+  --dialog-title-size: var(--font-size);
+  --dialog-message-size: var(--font-size);
+  --corner-radius: 8px;
+  --card-radius: 12px;
+  --button-radius: 6px;
+  --editor-height: 34px;
+  --toolbar-control-height: var(--editor-height);
+  --regular-button-height: var(--editor-height);
+  --ui-control-height: var(--editor-height);
+  --ui-control-height-compact: 28px;
+  --surface-icon-button-size: 30px;
+  --panel-padding: 10px;
+  --card-gap: 6px;
+  --card-padding: 0px;
+  background: var(--clr-surface-a0);
+  color: var(--text-primary);
+  font: var(--font-size)/1.45 var(--font-family-base);
+}
+:root[data-theme=dark] {
+  color-scheme: dark;
+  --text-primary: #f8f5f1;
+  --text-secondary: #beb7b1;
+  --text-disabled: #938f89;
+  --clr-surface-a0: #181716;
+  --clr-surface-a10: #232220;
+  --clr-surface-a20: #2e2c29;
+  --clr-surface-a30: #373431;
+  --clr-surface-a40: #484540;
+  --edge: rgb(0 0 0 / 55%);
+  --shade: rgb(0 0 0 / 25%);
+  --accent-color: #ffac6e;
+  --accent-button-color: #ff9b51;
+  --photo-accent-hover: #ffb077;
+  --photo-accent-pressed: #f58a39;
+  --interaction-hover-bg: #ffc69018;
+  --interaction-pressed-bg: #ffc6902a;
+  --selection-highlight-bg: #4c311f;
+  --photo-green: #90e1b6;
+  --photo-mint: #243e32;
+  --photo-error: #ffada3;
+  --photo-red-wash: #452d28;
+  --checker-base: #383735;
+  --checker-tile: #494846;
+  --shadow-sm: 0 2px 3px #0002;
+  --shadow-md: 0 6px 18px #0004;
+  --shadow-xl: 0 18px 38px #0006;
+  --drop-zone-background: #30261f;
+}
+* { box-sizing: border-box }
+html, body, #root { height: 100%; margin: 0; overflow: hidden }
+h1, h2, h3, p { margin: 0 }
+h1 { font-size: var(--photo-heading-size); line-height: 1.15; letter-spacing: -.035em; font-weight: 700 }
+h2, h3, small { font-size: var(--font-size) }
+.app-frame { height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr) }
+.page-scroll { min-width: 0; height: 100% }
+.page-viewport { overscroll-behavior-y: contain; scroll-padding-block: 12px }
+.shell { width: min(1220px, 100%); margin-inline: auto; padding-inline: clamp(12px, 3vw, 30px) }
+.main { padding-block: 21px 32px }
+.main:focus { outline: none }
+.site-header { box-shadow: var(--shadow-edge); background: var(--surface-primary); position: relative; z-index: 3 }
+.header-row { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 8px; min-height: 51px }
+.site-nav, .nav-pair, .brand { display: flex; align-items: center; gap: 4px }
+.site-nav { grid-column: 2; justify-content: center }
+.nav-pair { gap: 1px; border-radius: var(--button-radius) }
+.brand.ui-link { grid-column: 1; justify-self: start; gap: 7px; font-weight: 720; color: var(--text-primary); white-space: nowrap }
+.brand-mark { display: grid; place-items: center; width: 27px; height: 27px; border-radius: 8px; color: var(--accent-color); background: var(--selection-highlight-bg) }
+.nav-link.ui-link { display: inline-flex; align-items: center; gap: 5px; padding: 5px 8px; color: var(--text-primary); border-radius: var(--button-radius); font-weight: 600 }
+.nav-link[aria-current=page], .nav-link:hover { background: var(--clr-surface-a20); color: var(--accent-color) }
+.theme-button { justify-self: end }
+.nav-pair:has([aria-current=page]), .nav-link.ui-link[aria-current=page] { background: var(--selection-highlight-bg); color: var(--accent-color) }
+.nav-pair:has([aria-current=page]) .nav-link { padding-right: 0 }
+.brand-mark { color: var(--text-on-accent); background: var(--accent-button-color) }
+.tools-menu .ui-navigation-menu__bar { border: 0; padding: 0; background: transparent }
+.tools-menu .ui-navigation-menu__bar > button { font-size: 0; gap: 0; padding-inline: 4px }
+.tools-menu .ui-navigation-menu__bar svg { width: 14px; height: 14px }
+.tools-menu .ui-navigation-menu__panel a { padding: 7px 10px; font-weight: 650 }
+.tools-menu .ui-navigation-menu__panel a span { font-weight: 400 }
+.tools-menu .ui-navigation-menu__panel a:hover { background: var(--clr-surface-a20) }
+
+.catalog-heading { display: flex; align-items: end; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 16px }
+.catalog-heading p, .page-heading p { color: var(--text-secondary); margin-top: 4px }
+.tools-section { margin-block: 3px 13px }
+.tool-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--photo-gap) }
+.ui-card.tool-card, .ui-card.workflow-cta, .ui-card.workspace-card { border: 0; background-color: var(--surface-primary); border-radius: var(--card-radius); box-shadow: var(--shadow-edge) }
+.tool-card.ui-card, .workflow-cta.ui-card { height: 100% }
+.tool-card .ui-card-content { display: grid; align-content: start; gap: 5px; position: relative; padding: var(--photo-gap) }
+:is(.tool-card, .workflow-cta)[data-interactive] {
+  --interaction-hover-bg: color-mix(in srgb, var(--accent-button-color) 10%, transparent);
+  --interaction-pressed-bg: color-mix(in srgb, var(--accent-button-color) 20%, transparent)
+}
+:is(.tool-card, .workflow-cta)[data-interactive]:is(:hover,:focus-within) {
+  box-shadow: var(--photo-hover-shadow);
+  --card-state: var(--interaction-hover-bg)
+}
+:is(.tool-card, .workflow-cta)[data-interactive]:is(:hover,:focus-within) :is(h2,h3,.line > svg) { color: var(--accent-color) }
+:is(.tool-card, .workflow-cta)[data-interactive]:has(.ui-card-action:active) {
+  --card-state: var(--interaction-pressed-bg);
+  box-shadow: var(--shadow-inset)
+}
+@media (prefers-reduced-motion: no-preference) {
+  :is(.tool-card,.workflow-cta), .tool-card .line > svg, .art-image, .art-overlay, .upload .ui-file-picker__icon {
+    transition: translate var(--motion-fast) var(--motion-easing), box-shadow var(--motion-fast) var(--motion-easing)
+  }
+  .tool-card:is(:hover,:focus-within) .art-image { translate: -4px -3px }
+  .tool-card:is(:hover,:focus-within) .art-overlay { translate: 4px 2px }
+  .tool-card:is(:hover,:focus-within) .line > svg { translate: 3px 0 }
+  .upload:not(.populated) .ui-file-picker__button:hover:enabled .ui-file-picker__icon { translate: 0 -2px }
+}
+.tool-card p, .workflow-cta p { color: var(--text-secondary) }
+.tool-card .tool-icon { position: absolute; left: 17px; top: 17px }
+.tool-icon { display: grid; place-items: center; width: 26px; height: 26px; color: var(--accent-color); background: var(--selection-highlight-bg); border-radius: 7px }
+.tool-art { --tile-bg: #ffead1; --tile-fill: #ffb365; --tile-mark: #db6111; height: 94px; margin-bottom: 4px; border-radius: 7px; display: grid; position: relative; place-items: center; overflow: hidden; background: color-mix(in srgb, var(--tile-bg) 75%, var(--surface-primary)) }
+.resize .tool-art { --tile-bg: #e6eefb; --tile-fill: #a9c1e6; --tile-mark: #476a9f }
+.convert .tool-art { --tile-bg: #e6f0eb; --tile-fill: #a8cbb8; --tile-mark: #4a7c63 }
+.background .tool-art { --tile-bg: #f2e9f1; --tile-fill: #dfbcdb; --tile-mark: #935d8e }
+.art-image, .art-overlay { position: absolute; width: 71px; height: 46px; border-radius: 6px }
+.art-image { transform: translate(-8px, -3px) rotate(-9deg); background: var(--tile-fill); box-shadow: var(--shadow-edge) }
+.art-image::before { content: ''; position: absolute; top: 8px; right: 10px; width: 10px; height: 10px; background: #fff9; border-radius: 50% }
+.art-image::after { content: ''; position: absolute; inset: 16px 0 0; background: var(--tile-mark); clip-path: polygon(0 100%, 30% 19%, 50% 63%, 66% 30%, 100% 94%, 100% 100%) }
+.art-overlay { transform: translate(12px, 5px) rotate(7deg); box-shadow: var(--shadow-edge) }
+.compress .art-overlay { width: 45px; height: 31px; transform: translate(27px, 8px) rotate(7deg); background: #ffffff72 }
+.convert .art-overlay { background: #ffffff72; width: 34px; height: 40px; transform: translate(24px, 7px) rotate(8deg) }
+.background .art-overlay { background: repeating-conic-gradient(#ffffff92 0% 25%, transparent 0% 50%) center / 10px 10px; width: 35px; transform: translate(24px, 5px) rotate(5deg) }
+.workflow-cta .ui-card-content { display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center; gap: 9px; padding: var(--photo-inset) }
+
+
+.more-tools, .editor, .batch-list, .settings, .results, .processed { display: grid; gap: var(--photo-gap); min-width: 0; grid-template-columns: minmax(0, 1fr) }
+.more-tools { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+.page-heading { margin-bottom: var(--photo-inset) }
+.line, .recipe-actions, .result-status, .remove-toggle, .preset, .row-actions { display: flex; align-items: center; flex-wrap: wrap; gap: var(--photo-small-gap); min-width: 0 }
+.line { justify-content: space-between }
+.muted, small { color: var(--text-secondary) }
+.app-toolbar-button { font: inherit; font-weight: 600; gap: var(--card-gap); padding-inline: var(--ui-control-padding-x) }
+.primary-button { padding-inline: var(--photo-inset) }
+.primary-button:enabled { background-color: var(--accent-button-color); color: var(--text-on-accent) }
+.primary-button:hover:enabled { background-color: var(--photo-accent-hover); color: var(--text-on-accent) }
+.primary-button:active:enabled { background-color: var(--photo-accent-pressed) }
+:is(.quiet-button, .ui-image-cropper__actions .app-toolbar-button):where(:not(:disabled, [aria-pressed=true])) { color: var(--accent-color) }
+.quiet-button.ui-link {
+  --link-hover-color: var(--text-primary);
+  --link-pressed-color: var(--text-primary);
+  outline-offset: var(--focus-ring-offset-small);
+}
+.ui-image-cropper__actions .ui-image-cropper__action-content { gap: var(--card-gap) }
+.upload, .settings, .results, .preview-card .ui-card-content { padding: var(--photo-inset) }
+.upload { display: grid; gap: var(--photo-small-gap); grid-template-columns: minmax(0,1fr); padding-bottom: var(--photo-gap) }
+.option-heading { display: flex; align-items: center; flex-wrap: wrap; gap: var(--photo-small-gap); justify-content: space-between }
+.upload.populated { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--photo-gap) }
+.option-heading .preset { flex: 0 1 auto }
+.option-heading .app-square-add-button { color:var(--accent-color); box-shadow:var(--shadow-sm) }
+.source-scroll, .source-files { grid-column: 1 / -1 }
+.source-scroll { max-height: 98px }
+.source-files, .queue-rows { display: grid; list-style: none; margin: 0; padding: 0; gap: var(--photo-small-gap) }
+.source-files { grid-template-columns: repeat(auto-fit, minmax(min(100%, 222px), 1fr)) }
+.source-files li { display: flex; align-items: center; min-width: 0; gap: var(--popup-padding); padding-right: var(--popup-padding) }
+.source-select { flex: 1; min-width: 0; height: auto; padding: var(--card-gap); justify-content: flex-start; border: 0; box-shadow: var(--shadow-inset); font-weight: 500 }
+.source-select span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.source-select[aria-pressed=true] { color: var(--accent-color); box-shadow: var(--shadow-inset); background: var(--selection-highlight-bg) }
+.settings { box-shadow: 0 -1px var(--edge); gap: var(--photo-inset) }
+.app-combobox-trigger, .number-input-control, .checkbox-visual, .app-dialog-panel .ui-field-input {
+  box-shadow: var(--shadow-edge);
+}
+.workspace-card .checkbox-control .checkbox-input { position: absolute }
+.number-input-control:focus-within { box-shadow: var(--shadow-focus) }
+.options, .fine-tune { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,180px),1fr)); gap: var(--photo-gap); align-items: start }
+.fine-tune { grid-template-columns: repeat(auto-fit,minmax(min(100%,285px),1fr)); column-gap: calc(2 * var(--photo-gap)); align-items: center }
+.fine-tune:empty { display: none }
+.setting, .limit-setting { display: grid; gap: var(--popup-padding); min-width: 0 }
+.setting > span, .ui-slider > span, .limit-setting .checkbox-label { font-weight: 600 }
+.remove-toggle { height: var(--ui-control-height); color: var(--text-secondary); --ui-control-selected: var(--selection-highlight-bg); --ui-control-selected-hover: var(--clr-surface-a30) }
+.scale .ui-slider { gap: 0 }
+.scale strong { color: var(--text-primary); font-weight: 600 }
+.ui-slider output { color: var(--accent-color); font-weight: 650 }
+.limit-setting .number-input-control { width: 116px }
+.limit-setting .line { min-height: var(--ui-control-height) }
+.run-row { display:flex; justify-content:center }
+.run-row .primary-button { width: 100%; min-width: 0; height: calc(var(--ui-control-height) + var(--card-gap)); box-shadow: var(--shadow-edge) }
+.edit-extras:has(> :only-child) { justify-content: center }
+.frame-note { grid-column: 1 / -1 }
+.export-size { display: grid; gap: var(--photo-small-gap); min-width: 0 }
+.export-size {
+  padding: var(--photo-gap);
+  background: var(--clr-surface-a20);
+  border-radius: var(--corner-radius);
+  box-shadow: var(--shadow-inset);
+}
+.preset { color: var(--accent-color); flex: 1 1 260px }
+.preset h2 { color: var(--text-primary) }
+.preset > div { flex: 1; max-width: 265px }
+.preview-label { margin-bottom: var(--photo-small-gap) }
+.preview-label span, .results strong { overflow-wrap: anywhere }
+.preview-stage { position: relative; height: clamp(220px, 36vh, 450px); background: var(--clr-surface-a20); border-radius: var(--image-radius); overflow: hidden }
+.preview-stage > .draft-image { position: absolute; inset: 0; display: block; inline-size: 100%; block-size: 100% }
+.preview-stage .draft-image .ui-image__trigger { inline-size: 100%; block-size: 100% }
+.preview-stage .draft-image .ui-image__thumbnail {
+  inline-size: auto; block-size: auto; max-block-size: 100%; max-inline-size: 100%;
+  min-inline-size: 0; min-block-size: 0; margin: auto; object-fit: contain; background: var(--photo-checker)
+}
+.comparison .ui-image-comparison__pane[data-side=before] { --comparison-pane-background: var(--clr-surface-a20) }
+
+.queue-rows li { min-width: 0 }
+.queue-row .row-file { flex: 1; min-width: 0 }
+.row-actions { display: flex; flex-wrap: wrap; gap: 4px }
+.state { padding: 2px 6px; border-radius: 5px; background: var(--clr-surface-a20); font-weight: 600 }
+.state.ready { color: var(--photo-green); background: var(--photo-mint) }
+.state.failed { color: var(--photo-error); background: var(--photo-red-wash) }
+.error-text { color: var(--photo-error) }
+.queue-thumb { width: 29px; height: 29px; display: block; overflow: hidden; border-radius: 5px }
+.queue-thumb img { width:100%; height:100%; object-fit:cover }
+.notice { margin-bottom: var(--photo-gap) }
+
+.queue-thumb { flex-shrink: 0; --image-radius: var(--button-radius) }
+.row-file small, .batch-summary small { display: block }
+.queue-row { display: flex; align-items: center; flex-wrap: wrap; gap: var(--photo-small-gap); padding: var(--photo-small-gap); background: var(--clr-surface-a20); border-radius: var(--corner-radius) }
+.queue-row:has([aria-pressed=true]) { background: var(--selection-highlight-bg) }
+.queue-row:has(.error-text) { align-items: start; flex-direction: column }
+.result-grid { display: grid; gap: var(--photo-inset); align-items: start; grid-template-columns: minmax(0,1fr) }
+.result-grid.with-list { grid-template-columns: minmax(0,1.85fr) minmax(315px, 1fr) }
+.result-files { display: grid; gap: var(--photo-gap); min-width: 0 }
+.processed .line > strong { min-width: 0; flex: 1 }
+.comparison {
+  --preview-height: clamp(270px, 49vh, 600px);
+  justify-self: center;
+  inline-size: clamp(min(190px, 100%), calc(var(--preview-height) * var(--output-ratio)), 100%);
+}
+.comparison .ui-image-comparison__stage { max-block-size: var(--preview-height) }
+.comparison .ui-image-comparison__label { background: var(--surface-primary); margin: var(--popup-padding); box-shadow: var(--shadow-sm) }
+.batch-summary { display: grid; grid-template-columns: auto 100px minmax(0,1fr) auto auto; align-items: center; gap: var(--photo-gap); padding: var(--photo-inset) }
+.thumbnails { display: flex; align-items: center; padding-inline: var(--popup-padding) }
+.thumbnails .queue-thumb { width: 38px; height: 38px; background: var(--photo-checker); box-shadow: var(--shadow-edge) }
+.thumbnails .queue-thumb + .queue-thumb { margin-left: -11px }
+.queue-tools { margin-bottom: var(--photo-gap) }
+.queue-tools .primary-button { margin-inline-start: auto }
+.compact-download.app-surface-icon-button:enabled { --surface-icon-button-size: var(--ui-control-height); background-color: var(--selection-highlight-bg); color: var(--accent-color); font-size: var(--icon-size) }
+.compact-download:hover:enabled { background-color: var(--accent-button-color); color: var(--text-on-accent) }
+.batch-title a { display: inline-flex; align-items: center; gap: var(--popup-padding); font-weight: 600; color: var(--text-primary) }
+.batch-title svg { flex-shrink: 0 }
+.batch-status { white-space: nowrap }
+.empty-queue { padding: calc(2 * var(--photo-inset)); display: grid; gap: var(--photo-small-gap); justify-items: center; text-align: center }
+.empty-queue > svg { color: var(--accent-color) }
+@media(max-width:850px) {
+  .tool-grid { grid-template-columns: repeat(2,minmax(0,1fr)) }
+}
+@media(max-width:785px) {
+  .result-grid.with-list { grid-template-columns: minmax(0,1fr) }
+}
+@media(max-width:700px) {
+  .header-row { min-height: 48px; gap: var(--popup-padding) }
+  .brand.ui-link { font-size: 0; gap: 0 }
+  .nav-link.ui-link { padding-inline: var(--card-gap) }
+  .batch-summary { grid-template-columns: auto auto minmax(0,1fr) auto; gap: var(--photo-small-gap) }
+  .batch-title { grid-column: 3 / -1 }
+  .batch-status { grid-column: 2 / 4 }
+  .options { grid-template-columns: repeat(2,minmax(0, 1fr)) }
+  .options > .setting:only-child { grid-column: 1 / -1 }
+  .more-tools { grid-template-columns: minmax(0,1fr) }
+  .upload.populated { grid-template-columns: minmax(0,1fr); gap: var(--photo-small-gap) }
+  .source-files { grid-template-columns: minmax(0,1fr) }
+  .source-scroll { max-height: 98px }
+}
+@media(max-width:520px) {
+  :root { --photo-inset: 12px; --photo-gap: 10px }
+  .tool-card .tool-icon { left: 14px; top: 14px }
+  .recipe-actions { gap: var(--popup-padding) }
+  .result-status { flex-wrap: wrap }
+  .results > .line > .recipe-actions { margin-inline-start: auto }
+}
+@media(max-width:390px) {
+  .queue-tools { gap: var(--popup-padding) }
+  .queue-tools .primary-button { padding-inline: var(--card-gap) }
+  .options { grid-template-columns: minmax(0,1fr) }
+  .site-nav { gap: 0 }
+  .shell { padding-inline: var(--photo-small-gap) }
+  .nav-link.ui-link { padding-inline: var(--popup-padding) }
+  .recipe-actions .app-toolbar-button, .quiet-button, .ui-image-cropper__actions .app-toolbar-button { padding-inline: var(--card-gap) }
+}
