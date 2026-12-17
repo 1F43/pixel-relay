@@ -1,7 +1,6 @@
 FROM node:22-bookworm-slim AS web
 WORKDIR /src/web
 COPY web/package*.json ./
-COPY web/vendor/ ./vendor/
 RUN if [ -f package-lock.json ]; then npm ci --no-audit --no-fund; \
     else npm install --no-audit --no-fund; fi
 COPY web/ ./

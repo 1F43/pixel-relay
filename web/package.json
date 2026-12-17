@@ -7,8 +7,7 @@
     "build": "tsc --noEmit && vite build"
   },
   "dependencies": {
-    "@fae-suite/core": "file:vendor/fae-suite-core-0.1.0.tgz",
-    "@fae-suite/ui": "file:vendor/fae-suite-ui-0.1.0.tgz",
+    "@fae-suite/ui": "0.1.0",
     "react": "19.2.8",
     "react-dom": "19.2.8"
   },
